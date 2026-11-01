@@ -44,13 +44,15 @@ int modeq;  // try the modeq-th of frac parts of the stacks
 StackLog slog;
 
 // Priority queue to store the stacks for A* search
-BucketedQueue heap;
+BucketedQueue<Stack> heap;
+uint64_t wastes = 0;
+uint64_t breaks = 0;
 
 // Array indexed by the values of the FlipsProcessed enum, for which it stores
 // the next element.
-constexpr HeapElement::FlipsProcessed next_fp_list[3]{
-    HeapElement::FLIPS_JOINS, HeapElement::FLIPS_NON_NEGATIVE,
-    HeapElement::FLIPS_NON_NEGATIVE};
+constexpr HeapElement<Stack>::FlipsProcessed next_fp_list[3]{
+    HeapElement<Stack>::FLIPS_JOINS, HeapElement<Stack>::FLIPS_NON_NEGATIVE,
+    HeapElement<Stack>::FLIPS_NON_NEGATIVE};
 // Diff in adjacencies to look for when processing a heap element with the given
 // value of FlipsProcessed. E.g. at FLIPS_NONE, we will process flips adding 1
 // adjacency, before we move to FLIPS_JOINS.
@@ -60,7 +62,7 @@ constexpr int adj_diff_want_list[3]{1, 0, -1};
 // ub is the length of the shortest sorting sequence known so far
 int asearch(int ub) {
   while (!heap.empty()) {
-    HeapElement el = heap.top_pop();
+    HeapElement<Stack> el = heap.top_pop();
     Stack s = el.s;
 #ifdef DEBUG_PRINT
     std::cout << "Taking from heap: " << s << "racnt: " << (int)el.racnt
@@ -71,12 +73,12 @@ int asearch(int ub) {
       return el.dep;
     }
 
-    if (el.flips_processed == HeapElement::FLIPS_NONE) {
+    if (el.flips_processed == HeapElement<Stack>::FLIPS_NONE) {
       if (s.val(0) > 0) {
         uint8_t pos = s._where_is[s.val(0) - 1];
         if (pos > 1 && s.val(pos - 1) != s.val(0) - 2) {
           Stack ns = s.flip(pos);
-          heap.add(HeapElement(ns, el.dep + 1, el.lb, el.racnt - 1));
+          heap.add(HeapElement<Stack>(ns, el.dep + 1, el.lb, el.racnt - 1));
         }
       }
       uint8_t pos = s._where_is[s.val(0) + 1];
@@ -85,7 +87,7 @@ int asearch(int ub) {
         if (pos == s.size()) {
           ns.bottom_compress();
         }
-        heap.add(HeapElement(ns, el.dep + 1, el.lb, el.racnt - 1));
+        heap.add(HeapElement<Stack>(ns, el.dep + 1, el.lb, el.racnt - 1));
       }
     } else {
       int adj_diff_want = adj_diff_want_list[el.flips_processed];
@@ -96,27 +98,30 @@ int asearch(int ub) {
           continue;
         }
         Stack ns = s.flip(i);
-        if (i == s.size()) {
-          ns.bottom_compress();
+        if (adj_diff_want == 0) {
+          wastes++;
+        } else {
+          breaks++;
         }
         uint8_t ndep = el.dep + 1;
         uint8_t nracnt = el.racnt - adj_diff;
         uint8_t nlow = ndep + nracnt;
         if (nlow < ub) {
-          heap.add(HeapElement(ns, ndep, nlow, nracnt));
+          heap.add(HeapElement<Stack>(ns, ndep, nlow, nracnt));
         }
       }
     }
-    if (el.flips_processed != HeapElement::FLIPS_NON_NEGATIVE) {
+    if (el.flips_processed != HeapElement<Stack>::FLIPS_NON_NEGATIVE) {
       // Put the stack back to heap, with higher FlipsProcessed.
       uint8_t nlow = el.lb + 1;
       if (nlow < ub) {
-        HeapElement::FlipsProcessed next_fp = next_fp_list[el.flips_processed];
+        HeapElement<Stack>::FlipsProcessed next_fp =
+            next_fp_list[el.flips_processed];
 #ifdef DEBUG_PRINT
         std::cout << "Adding to heap: " << s << " flips processed " << next_fp
                   << " dep : " << (int)el.dep << std::endl;
 #endif
-        heap.add(HeapElement(s, el.dep, nlow, el.racnt, next_fp));
+        heap.add(HeapElement<Stack>(s, el.dep, nlow, el.racnt, next_fp));
       }
     }
   }
@@ -143,7 +148,7 @@ int count_dist(Stack s, int ub) {
     // Lower bound (remaining adjacencies) is equal to upper bound.
     return ub;
   }
-  heap.add(HeapElement(s, 0, racnt, racnt));
+  heap.add(HeapElement<Stack>(s, 0, racnt, racnt));
   return asearch(ub);
 }
 
@@ -257,8 +262,12 @@ int main(int argc, char *argv[]) {
   gen_cand(START);
 
   // write the statistics to files .time	and .scnt
-  slog.write_stats(Stack::flip_cnt, BucketedQueue::maxheapsize);
+  slog.write_stats(Stack::flip_cnt, BucketedQueue<Stack>::heap_adds,
+                   BucketedQueue<Stack>::maxheapsize);
   slog.write_stack_counts(START);
+
+  std::cerr << std::endl;
+  std::cerr << "wastes " << wastes << "  breaks " << breaks << std::endl;
 
   return 0;
 }

@@ -47,25 +47,28 @@ StackLog slog;
 std::vector<GreedoSet> greedos;
 
 // Priority queue to store the stacks for A* search
-BucketedQueue heap;
+BucketedQueue<Stack> heap;
 
 // Array indexed by the values of the FlipsProcessed enum, for which it stores
 // the next element.
-constexpr HeapElement::FlipsProcessed next_fp_list[3]{
-    HeapElement::FLIPS_JOINS, HeapElement::FLIPS_NON_NEGATIVE,
-    HeapElement::FLIPS_NON_NEGATIVE};
+constexpr HeapElement<Stack>::FlipsProcessed next_fp_list[3]{
+    HeapElement<Stack>::FLIPS_JOINS, HeapElement<Stack>::FLIPS_NON_NEGATIVE,
+    HeapElement<Stack>::FLIPS_NON_NEGATIVE};
 // Diff in adjacencies to look for when processing a heap element with the given
 // value of FlipsProcessed. E.g. at FLIPS_NONE, we will process flips adding 1
 // adjacency, before we move to FLIPS_JOINS.
 constexpr int adj_diff_want_list[3]{1, 0, -1};
 
 int gr_check_cnt[MAX_SIZE];
+uint64_t wastes = 0;
+uint64_t breaks = 0;
+uint64_t greedos_found = 0;
 
 //    A*SEARCH
 // ub is the length of the shortest sorting sequence known so far
 int asearch(int ub) {
   while (!heap.empty()) {
-    HeapElement el = heap.top_pop();
+    HeapElement<Stack> el = heap.top_pop();
     Stack s = el.s;
 #ifdef DEBUG_PRINT
     std::cout << "Taking from heap: " << s << "racnt: " << (int)el.racnt
@@ -77,30 +80,41 @@ int asearch(int ub) {
     }
 
     if (el.racnt <= 12 && !el.known_wastie &&
-        el.flips_processed == HeapElement::FLIPS_NONE) {
+        el.flips_processed == HeapElement<Stack>::FLIPS_NONE) {
       gr_check_cnt[el.racnt]++;
-      MixedStack ms{el.s};
-      ms.compress();
+      MixedStack ms{0};
+      if (el.ms) {
+        ms = el.ms.value();
+      } else {
+        ms = MixedStack{el.s};
+        ms.compress();
+      }
       if (greedos[el.racnt].check_stack(ms)) {
+        greedos_found++;
         return el.dep + el.racnt;
       } else {
         // Put the stack back to heap, as a known wastie, so also lb increased.
         uint8_t nlow = el.lb + 1;
         if (nlow < ub) {
-          heap.add(
-              HeapElement(s, el.dep, nlow, el.racnt, el.flips_processed, true));
+          heap.add(HeapElement<Stack>(s, el.dep, nlow, el.racnt,
+                                      el.flips_processed, true, ms));
         }
         continue;
       }
     }
 
-    if (el.flips_processed == HeapElement::FLIPS_NONE) {
+    if (el.flips_processed == HeapElement<Stack>::FLIPS_NONE) {
       if (s.val(0) > 0) {
         uint8_t pos = s._where_is[s.val(0) - 1];
         if (pos > 1 && s.val(pos - 1) != s.val(0) - 2) {
           Stack ns = s.flip(pos);
-          heap.add(HeapElement(ns, el.dep + 1, el.lb, el.racnt - 1,
-                               HeapElement::FLIPS_NONE, el.known_wastie));
+          std::optional<MixedStack> nms;
+          if (el.ms) {
+            nms = el.ms.value().flip_in_orig(pos);
+          }
+          heap.add(HeapElement<Stack>(ns, el.dep + 1, el.lb, el.racnt - 1,
+                                      HeapElement<Stack>::FLIPS_NONE,
+                                      el.known_wastie, nms));
         }
       }
       uint8_t pos = s._where_is[s.val(0) + 1];
@@ -109,8 +123,13 @@ int asearch(int ub) {
         if (pos == s.size()) {
           ns.bottom_compress();
         }
-        heap.add(HeapElement(ns, el.dep + 1, el.lb, el.racnt - 1,
-                             HeapElement::FLIPS_NONE, el.known_wastie));
+        std::optional<MixedStack> nms;
+        if (el.ms) {
+          nms = el.ms.value().flip_in_orig(pos);
+        }
+        heap.add(HeapElement<Stack>(ns, el.dep + 1, el.lb, el.racnt - 1,
+                                    HeapElement<Stack>::FLIPS_NONE,
+                                    el.known_wastie, nms));
       }
     } else {
       int adj_diff_want = adj_diff_want_list[el.flips_processed];
@@ -121,27 +140,37 @@ int asearch(int ub) {
           continue;
         }
         Stack ns = s.flip(i);
-        if (i == s.size()) {
-          ns.bottom_compress();
+        std::optional<MixedStack> nms;
+        if (el.ms) {
+          nms = el.ms.value().flip_in_orig(i);
+        }
+        if (adj_diff_want == 0) {
+          wastes++;
+        } else {
+          breaks++;
         }
         uint8_t ndep = el.dep + 1;
         uint8_t nracnt = el.racnt - adj_diff;
         uint8_t nlow = ndep + nracnt;
         if (nlow < ub) {
-          heap.add(HeapElement(ns, ndep, nlow, nracnt));
+          heap.add(HeapElement<Stack>(ns, ndep, nlow, nracnt,
+                                      HeapElement<Stack>::FLIPS_NONE, false,
+                                      nms));
         }
       }
     }
-    if (el.flips_processed != HeapElement::FLIPS_NON_NEGATIVE) {
+    if (el.flips_processed != HeapElement<Stack>::FLIPS_NON_NEGATIVE) {
       // Put the stack back to heap, with higher FlipsProcessed.
       uint8_t nlow = el.lb + (el.known_wastie ? 0 : 1);
       if (nlow < ub) {
-        HeapElement::FlipsProcessed next_fp = next_fp_list[el.flips_processed];
+        HeapElement<Stack>::FlipsProcessed next_fp =
+            next_fp_list[el.flips_processed];
 #ifdef DEBUG_PRINT
         std::cout << "Adding to heap: " << s << " flips processed " << next_fp
                   << " dep : " << (int)el.dep << std::endl;
 #endif
-        heap.add(HeapElement(s, el.dep, nlow, el.racnt, next_fp, false));
+        heap.add(HeapElement<Stack>(s, el.dep, nlow, el.racnt, next_fp, false,
+                                    el.ms));
       }
     }
   }
@@ -168,7 +197,7 @@ int count_dist(Stack s, int ub) {
     // Lower bound (remaining adjacencies) is equal to upper bound.
     return ub;
   }
-  heap.add(HeapElement(s, 0, racnt, racnt));
+  heap.add(HeapElement<Stack>(s, 0, racnt, racnt));
   return asearch(ub);
 }
 
@@ -274,29 +303,34 @@ int main(int argc, char *argv[]) {
     return 1;
   }
 
-  if (!slog.init(finaln, minwr, maxwr, frac, modeq)) {
-    return 1;
-  }
-
   GreedosRead reader;
   reader.init(1, 12);
   greedos.push_back(GreedoSet{});
   for (int i = 1; i <= 12; ++i) {
     greedos.push_back(reader.read(i));
   }
+
+  if (!slog.init(finaln, minwr, maxwr, frac, modeq)) {
+    return 1;
+  }
+
   // run
   gen_cand(START);
 
   // write the statistics to files .time	and .scnt
-  slog.write_stats(Stack::flip_cnt, BucketedQueue::maxheapsize,
-                   GreedoSet::check_cnt);
+  slog.write_stats(Stack::flip_cnt, BucketedQueue<Stack>::heap_adds,
+                   BucketedQueue<Stack>::maxheapsize, GreedoSet::check_cnt);
   slog.write_stack_counts(START);
 
   std::cerr << std::endl;
+  std::cerr << "Mixed flips:" << MixedStack::flip_cnt
+            << " mixed compressions: " << MixedStack::compress_cnt << std::endl;
   for (int i = 0; i <= 12; ++i) {
     std::cerr << gr_check_cnt[i] << " ";
   }
   std::cerr << std::endl;
+  std::cerr << "wastes " << wastes << "  breaks " << breaks << std::endl;
+  std::cerr << "greedos found " << greedos_found << std::endl;
 
   return 0;
 }

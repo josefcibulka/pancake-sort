@@ -58,6 +58,7 @@ bool StackLog::init(size_t len, size_t minwr, size_t maxwr, uint64_t frac,
   _maxwr = maxwr;
   _frac = frac;
   _modeq = modeq;
+  _start_time = my_get_seconds(nullptr, nullptr);
 
   _fact[0] = 1;
   for (size_t i = 1; i <= _len; ++i) {
@@ -139,7 +140,8 @@ void StackLog::write_stack_counts(int start) {
   }
 }
 
-void StackLog::write_stats(uint64_t flip_cnt, int maxheapsize, uint64_t greedo_checks) {
+void StackLog::write_stats(uint64_t flip_cnt, uint64_t heap_adds,
+                           uint64_t maxheapsize, uint64_t greedo_checks) {
   string filename;
   if (_frac == 1) {
     filename = format("{}-{}-{}.time", _len, _minwr, _maxwr);
@@ -150,10 +152,11 @@ void StackLog::write_stats(uint64_t flip_cnt, int maxheapsize, uint64_t greedo_c
   std::ofstream ofs;
   ofs.open(filename);
 
-  double time = my_get_seconds(nullptr, nullptr);
-  ofs << format("manysteps {} {} {} {} {:4} stacks tried: {:10}  flips done: "
-                "{:16} greedo checks {:16} max heap size {:12} time {:10.3f}",
+  double time = my_get_seconds(nullptr, nullptr) - _start_time;
+  ofs << format("manysteps {} {} {} {} {:4}\nstacks tried: {:10}\nflips done: "
+                "{:12}\ngreedo checks {:12}\nadditions to heap {:12}\nmax heap "
+                "size {:8}\ntime {:7.3f}",
                 _len, _minwr, _maxwr, _frac, _modeq, _triescnt, flip_cnt,
-                greedo_checks, maxheapsize, time)
+                greedo_checks, heap_adds, maxheapsize, time)
       << std::endl;
 }

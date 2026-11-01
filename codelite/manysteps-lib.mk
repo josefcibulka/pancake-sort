@@ -14,7 +14,7 @@ CurrentFileName        :=
 CurrentFilePath        :=
 CurrentFileFullPath    :=
 User                   :=Josef Cibulka
-Date                   :=08/30/2026
+Date                   :=09/28/2026
 CodeLitePath           :=/home/pepa/.codelite
 LinkerName             :=/usr/bin/g++
 SharedObjectLinkerName :=/usr/bin/g++ -shared -fPIC
@@ -62,7 +62,7 @@ AS       := /usr/bin/as
 ## User defined environment variables
 ##
 CodeLiteDir:=/usr/share/codelite
-Objects0=$(IntermediateDirectory)/up_src_GreedoTools.cpp$(ObjectSuffix) $(IntermediateDirectory)/up_src_FileFormats.cpp$(ObjectSuffix) $(IntermediateDirectory)/up_src_BucketedQueue.cpp$(ObjectSuffix) $(IntermediateDirectory)/up_src_StackLog.cpp$(ObjectSuffix) $(IntermediateDirectory)/up_src_Stack.cpp$(ObjectSuffix) $(IntermediateDirectory)/up_src_MixedStack.cpp$(ObjectSuffix) $(IntermediateDirectory)/up_src_BurntStack.cpp$(ObjectSuffix) 
+Objects0=$(IntermediateDirectory)/up_src_GreedoTools.cpp$(ObjectSuffix) $(IntermediateDirectory)/up_src_FileFormats.cpp$(ObjectSuffix) $(IntermediateDirectory)/up_src_StackLog.cpp$(ObjectSuffix) $(IntermediateDirectory)/up_src_Stack.cpp$(ObjectSuffix) $(IntermediateDirectory)/up_src_MixedStack.cpp$(ObjectSuffix) $(IntermediateDirectory)/up_src_BurntStack.cpp$(ObjectSuffix) 
 
 
 
@@ -106,12 +106,6 @@ $(IntermediateDirectory)/up_src_FileFormats.cpp$(ObjectSuffix): ../src/FileForma
 	$(CXX) $(IncludePCH) $(SourceSwitch) "/home/pepa/Prgani/Pancakes/Manysteps2026/src/FileFormats.cpp" $(CXXFLAGS) $(ObjectSwitch)$(IntermediateDirectory)/up_src_FileFormats.cpp$(ObjectSuffix) $(IncludePath)
 $(IntermediateDirectory)/up_src_FileFormats.cpp$(PreprocessSuffix): ../src/FileFormats.cpp
 	$(CXX) $(CXXFLAGS) $(IncludePCH) $(IncludePath) $(PreprocessOnlySwitch) $(OutputSwitch) $(IntermediateDirectory)/up_src_FileFormats.cpp$(PreprocessSuffix) ../src/FileFormats.cpp
-
-$(IntermediateDirectory)/up_src_BucketedQueue.cpp$(ObjectSuffix): ../src/BucketedQueue.cpp
-	@$(CXX) $(CXXFLAGS) $(IncludePCH) $(IncludePath) -MG -MP -MT$(IntermediateDirectory)/up_src_BucketedQueue.cpp$(ObjectSuffix) -MF$(IntermediateDirectory)/up_src_BucketedQueue.cpp$(DependSuffix) -MM ../src/BucketedQueue.cpp
-	$(CXX) $(IncludePCH) $(SourceSwitch) "/home/pepa/Prgani/Pancakes/Manysteps2026/src/BucketedQueue.cpp" $(CXXFLAGS) $(ObjectSwitch)$(IntermediateDirectory)/up_src_BucketedQueue.cpp$(ObjectSuffix) $(IncludePath)
-$(IntermediateDirectory)/up_src_BucketedQueue.cpp$(PreprocessSuffix): ../src/BucketedQueue.cpp
-	$(CXX) $(CXXFLAGS) $(IncludePCH) $(IncludePath) $(PreprocessOnlySwitch) $(OutputSwitch) $(IntermediateDirectory)/up_src_BucketedQueue.cpp$(PreprocessSuffix) ../src/BucketedQueue.cpp
 
 $(IntermediateDirectory)/up_src_StackLog.cpp$(ObjectSuffix): ../src/StackLog.cpp
 	@$(CXX) $(CXXFLAGS) $(IncludePCH) $(IncludePath) -MG -MP -MT$(IntermediateDirectory)/up_src_StackLog.cpp$(ObjectSuffix) -MF$(IntermediateDirectory)/up_src_StackLog.cpp$(DependSuffix) -MM ../src/StackLog.cpp

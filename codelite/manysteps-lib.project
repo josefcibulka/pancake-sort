@@ -9,7 +9,6 @@
     <File Name="../src/StackLog.cpp"/>
     <File Name="../src/Stack.cpp"/>
     <File Name="../src/MixedStack.cpp"/>
-    <File Name="../src/BucketedQueue.cpp"/>
   </VirtualDirectory>
   <VirtualDirectory Name="include">
     <File Name="../src/GreedoTools.h"/>

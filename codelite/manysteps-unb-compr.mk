@@ -14,7 +14,7 @@ CurrentFileName        :=
 CurrentFilePath        :=
 CurrentFileFullPath    :=
 User                   :=Josef Cibulka
-Date                   :=08/26/2026
+Date                   :=10/28/2026
 CodeLitePath           :=/home/pepa/.codelite
 LinkerName             :=/usr/bin/g++
 SharedObjectLinkerName :=/usr/bin/g++ -shared -fPIC
@@ -37,13 +37,13 @@ PreprocessOnlySwitch   :=-E
 ObjectsFileList        :="manysteps-unb-compr.txt"
 PCHCompileFlags        :=
 MakeDirCommand         :=mkdir -p
-LinkOptions            :=  
+LinkOptions            :=  -O2 -std=gnu++20
 IncludePath            :=  $(IncludeSwitch). $(IncludeSwitch). 
 IncludePCH             := 
 RcIncludePath          := 
-Libs                   := 
-ArLibs                 :=  
-LibPath                := $(LibraryPathSwitch). 
+Libs                   := $(LibrarySwitch)manysteps-lib 
+ArLibs                 :=  "manysteps-lib" 
+LibPath                := $(LibraryPathSwitch). $(LibraryPathSwitch). $(LibraryPathSwitch)Release 
 
 ##
 ## Common variables
@@ -52,7 +52,7 @@ LibPath                := $(LibraryPathSwitch).
 AR       := /usr/bin/ar rcu
 CXX      := /usr/bin/g++
 CC       := /usr/bin/gcc
-CXXFLAGS :=  -O2 -Wall $(Preprocessors)
+CXXFLAGS :=  -O2 -W -Wall -std=gnu++20 $(Preprocessors)
 CFLAGS   :=  -O2 -Wall $(Preprocessors)
 ASFLAGS  := 
 AS       := /usr/bin/as
@@ -62,7 +62,7 @@ AS       := /usr/bin/as
 ## User defined environment variables
 ##
 CodeLiteDir:=/usr/share/codelite
-Objects0=$(IntermediateDirectory)/up_src_manysteps-unb-compr.cc$(ObjectSuffix) 
+Objects0=$(IntermediateDirectory)/up_src_manysteps-unb-compr.cpp$(ObjectSuffix) 
 
 
 
@@ -93,11 +93,11 @@ PreBuild:
 ##
 ## Objects
 ##
-$(IntermediateDirectory)/up_src_manysteps-unb-compr.cc$(ObjectSuffix): ../src/manysteps-unb-compr.cc
-	@$(CXX) $(CXXFLAGS) $(IncludePCH) $(IncludePath) -MG -MP -MT$(IntermediateDirectory)/up_src_manysteps-unb-compr.cc$(ObjectSuffix) -MF$(IntermediateDirectory)/up_src_manysteps-unb-compr.cc$(DependSuffix) -MM ../src/manysteps-unb-compr.cc
-	$(CXX) $(IncludePCH) $(SourceSwitch) "/home/pepa/Prgani/Pancakes/Manysteps2026/src/manysteps-unb-compr.cc" $(CXXFLAGS) $(ObjectSwitch)$(IntermediateDirectory)/up_src_manysteps-unb-compr.cc$(ObjectSuffix) $(IncludePath)
-$(IntermediateDirectory)/up_src_manysteps-unb-compr.cc$(PreprocessSuffix): ../src/manysteps-unb-compr.cc
-	$(CXX) $(CXXFLAGS) $(IncludePCH) $(IncludePath) $(PreprocessOnlySwitch) $(OutputSwitch) $(IntermediateDirectory)/up_src_manysteps-unb-compr.cc$(PreprocessSuffix) ../src/manysteps-unb-compr.cc
+$(IntermediateDirectory)/up_src_manysteps-unb-compr.cpp$(ObjectSuffix): ../src/manysteps-unb-compr.cpp
+	@$(CXX) $(CXXFLAGS) $(IncludePCH) $(IncludePath) -MG -MP -MT$(IntermediateDirectory)/up_src_manysteps-unb-compr.cpp$(ObjectSuffix) -MF$(IntermediateDirectory)/up_src_manysteps-unb-compr.cpp$(DependSuffix) -MM ../src/manysteps-unb-compr.cpp
+	$(CXX) $(IncludePCH) $(SourceSwitch) "/home/pepa/Prgani/Pancakes/Manysteps2026/src/manysteps-unb-compr.cpp" $(CXXFLAGS) $(ObjectSwitch)$(IntermediateDirectory)/up_src_manysteps-unb-compr.cpp$(ObjectSuffix) $(IncludePath)
+$(IntermediateDirectory)/up_src_manysteps-unb-compr.cpp$(PreprocessSuffix): ../src/manysteps-unb-compr.cpp
+	$(CXX) $(CXXFLAGS) $(IncludePCH) $(IncludePath) $(PreprocessOnlySwitch) $(OutputSwitch) $(IntermediateDirectory)/up_src_manysteps-unb-compr.cpp$(PreprocessSuffix) ../src/manysteps-unb-compr.cpp
 
 
 -include $(IntermediateDirectory)/*$(DependSuffix)
