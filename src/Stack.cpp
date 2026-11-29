@@ -64,6 +64,7 @@ uint32_t Stack::perm2index(size_t len, const uint8_t *val) {
   // We don't need to continue to len-1 - then tmp is always 0, because the only
   // unused is val[i]
   for (size_t i = 0; i < len - 1; i++) {
+    // tmp is the number of unused values smaller than val[i]
     uint32_t unused_trimmed = (unused & ((1 << val[i]) - 1));
     uint8_t tmp = std::popcount(unused_trimmed);
     ret = ret * (len - i) + tmp;

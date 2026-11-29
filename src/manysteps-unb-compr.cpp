@@ -39,7 +39,8 @@
 using std::vector;
 
 #define START 10
-#define STARTUB 13 // hint for asearch
+#define STARTUB 13      // hint for asearch
+#define GREEDO_START 12 // from what size to start checking greedos
 
 int minwr, maxwr;
 int finaln; // size of the final stacks (first param. of the program)
@@ -69,11 +70,37 @@ uint64_t break_joins = 0;
 uint64_t breaks = 0;
 uint64_t greedos_found = 0;
 
+void check_greedo_and_add_to_heap(int *ub, const MixedStack &s, int dep,
+                                  uint8_t lb, int racnt) {
+  if (racnt <= GREEDO_START) {
+    gr_check_cnt[racnt]++;
+    if (!greedos[racnt].check_stack(s)) {
+      // Put the stack back to heap, as a known wastie, so also lb
+      // increased.
+      uint8_t nlow = lb + 1;
+      if (nlow < *ub) {
+        heap.add(HeapElement<MixedStack>(
+            s, dep, nlow, racnt, HeapElement<MixedStack>::FLIPS_NONE, true));
+      }
+      return;
+    } else {
+      greedos_found++;
+      *ub = lb;
+    }
+  }
+
+  heap.add(HeapElement<MixedStack>(s, dep, lb, racnt,
+                                   HeapElement<MixedStack>::FLIPS_NONE, false));
+}
+
 //    A*SEARCH
 // ub is the length of the shortest sorting sequence known so far
 int asearch(int ub) {
   while (!heap.empty()) {
     HeapElement<MixedStack> el = heap.top_pop();
+    if (el.lb >= ub) {
+      return ub;
+    }
     MixedStack s = el.s;
 #ifdef DEBUG_PRINT
     std::cout << "Taking from heap: " << s << "racnt: " << (int)el.racnt
@@ -84,7 +111,7 @@ int asearch(int ub) {
       return el.dep;
     }
 
-    if (el.racnt <= 12 && !el.known_wastie &&
+    if (el.racnt <= GREEDO_START && !el.known_wastie &&
         el.flips_processed == HeapElement<MixedStack>::FLIPS_NONE) {
       gr_check_cnt[el.racnt]++;
       if (greedos[el.racnt].check_stack(s)) {
@@ -105,6 +132,8 @@ int asearch(int ub) {
     // In other words a flip of size join_pos[i] will make a join.
     // There are always at most two such positions. Either or both of
     // join_pos[i] may be 0 in which case this is not a join.
+    // join_pos[0] creates an upside-down burnt pancake, while join_pos[1]
+    // always a normally oriented one.
     uint8_t join_pos[2]{0, 0};
     if (s.val(0) > 0 && (!s.bur(0) || !s.ori(0))) {
       uint8_t pos = s._where_is[s.val(0) - 1];
@@ -148,9 +177,7 @@ int asearch(int ub) {
           if (s.bur(pos) && !s.ori(pos)) {
             break_joins++;
             MixedStack ns = s.break_join(pos);
-            heap.add(HeapElement<MixedStack>(
-                ns, ndep, nlow, nracnt, HeapElement<MixedStack>::FLIPS_NONE,
-                false));
+            check_greedo_and_add_to_heap(&ub, ns, ndep, nlow, nracnt);
           }
         }
         if (s.val(0) < s.size() - 1 && (!s.bur(0) || s.ori(0))) {
@@ -158,9 +185,7 @@ int asearch(int ub) {
           if (s.bur(pos) && s.ori(pos)) {
             break_joins++;
             MixedStack ns = s.break_join(pos);
-            heap.add(HeapElement<MixedStack>(
-                ns, ndep, nlow, nracnt, HeapElement<MixedStack>::FLIPS_NONE,
-                false));
+            check_greedo_and_add_to_heap(&ub, ns, ndep, nlow, nracnt);
           }
         }
         // Neutral wastes
@@ -174,9 +199,7 @@ int asearch(int ub) {
 #endif
           neutral_wastes++;
           MixedStack ns = s.waste_flip(i);
-          heap.add(HeapElement<MixedStack>(ns, ndep, nlow, nracnt,
-                                           HeapElement<MixedStack>::FLIPS_NONE,
-                                           false));
+          check_greedo_and_add_to_heap(&ub, ns, ndep, nlow, nracnt);
         }
       }
     } else if (el.dep + el.racnt + 2 < ub) {
