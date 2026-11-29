@@ -1,11 +1,68 @@
 #include "MixedStack.h"
 
-#include <cinttypes>
+#include <algorithm>
 
 using std::size_t;
 
 uint64_t MixedStack::flip_cnt = 0;
 uint64_t MixedStack::compress_cnt = 0;
+MixedStack::arr_type MixedStack::precomp_flip_bur;
+MixedStack::arr_type MixedStack::precomp_flip_ori;
+MixedStack::arr_type MixedStack::precomp_flip_bur_join;
+MixedStack::arr_type MixedStack::precomp_flip_ori_join;
+
+namespace {
+
+uint32_t precompute_flip(uint32_t s, int pos, bool invert) {
+  uint32_t val = 0;
+  for (int i = 0; i < pos; ++i) {
+    uint32_t new_bit = invert ? !(s & 1) : (s & 1);
+    s >>= 1;
+    val <<= 1;
+    val += new_bit;
+  }
+  // The part that was not flipped.
+  val += (s << pos);
+  return val;
+}
+
+uint32_t precompute_flip_with_join(uint32_t s, int pos, bool invert, int size) {
+  uint32_t val = 0;
+  s >>= 1;
+  for (int i = 1; i < pos; ++i) {
+    uint32_t new_bit = invert ? !(s & 1) : (s & 1);
+    s >>= 1;
+    val <<= 1;
+    val += new_bit;
+  }
+  // The merged pancake is set to 1
+  if (pos < size) {
+    s |= 1;
+  }
+  // The part that was not flipped.
+  val += (s << (pos - 1));
+  return val;
+}
+
+MixedStack::arr_type precompute_single(bool invert, bool join) {
+  MixedStack::arr_type result{};
+  result.resize(1 << (MAX_BITMAP_PRECOMP + 1));
+  for (std::vector<uint32_t> &rv : result) {
+    rv.resize(MAX_BITMAP_PRECOMP + 1);
+  }
+  for (int size = 1; size <= MAX_BITMAP_PRECOMP; ++size) {
+    for (uint32_t s = 0; s < (1U << size); ++s) {
+      int id = (1U << size) + s;
+      // Flip of size pos.
+      for (int pos = 1; pos <= size; ++pos) {
+        result[id][pos] = join ? precompute_flip_with_join(s, pos, invert, size)
+                               : precompute_flip(s, pos, invert);
+      }
+    }
+  }
+  return result;
+}
+} // namespace
 
 void MixedStack::compress() {
   compress_cnt++;
@@ -58,7 +115,9 @@ void MixedStack::compress() {
     }
     cur_bs++;
   }
-  _block_size[new_len - 1] = cur_bs;
+  if (new_len > 0) {
+    _block_size[new_len - 1] = cur_bs;
+  }
   size_t old_len = size();
   _len = new_len;
   size_t val_map[MAX_SIZE];
@@ -138,12 +197,13 @@ MixedStack MixedStack::flip(size_t prefix_size) const {
       size_t old_pos = size() - i - 1;
       result._val[i] = _val[old_pos];
       result._block_size[i] = _block_size[old_pos];
-      if (bur(old_pos)) {
-        result._bur += (1 << i);
-        if (!ori(old_pos)) {
-          result._ori += (1 << i);
-        }
-      }
+    }
+    if (new_size < size()) {
+      result._bur = precomp_flip_bur_join[_bur + (1 << size())][prefix_size];
+      result._ori = precomp_flip_ori_join[_ori + (1 << size())][prefix_size];
+    } else {
+      result._bur = precomp_flip_bur[_bur + (1 << size())][prefix_size];
+      result._ori = precomp_flip_ori[_ori + (1 << size())][prefix_size];
     }
     result.update_where_is();
     return result;
@@ -174,21 +234,11 @@ MixedStack MixedStack::flip(size_t prefix_size) const {
       }
       result._val[i] = new_val;
       result._block_size[i] = _block_size[old_pos];
-      if (bur(old_pos)) {
-        result._bur += (1 << i);
-        if (!ori(old_pos)) {
-          result._ori += (1 << i);
-        }
-      }
     }
     // The merged pancake
     result._val[prefix_size - 1] = adj_val;
     result._block_size[prefix_size - 1] =
         _block_size[0] + _block_size[prefix_size];
-    result._bur += (1 << (prefix_size - 1));
-    if (new_ori) {
-      result._ori += (1 << (prefix_size - 1));
-    }
     for (size_t i = prefix_size; i < new_size; ++i) {
       uint8_t new_val = _val[i + 1];
       if (new_val > adj_val) {
@@ -196,33 +246,86 @@ MixedStack MixedStack::flip(size_t prefix_size) const {
       }
       result._val[i] = new_val;
       result._block_size[i] = _block_size[i + 1];
-      if (bur(i + 1)) {
-        result._bur += (1 << i);
-        if (ori(i + 1)) {
-          result._ori += (1 << i);
-        }
-      }
+    }
+    result._bur = precomp_flip_bur_join[_bur + (1 << size())][prefix_size];
+    result._ori = precomp_flip_ori_join[_ori + (1 << size())][prefix_size];
+    if (!new_ori) {
+      result._ori -= (1 << (prefix_size - 1));
     }
     result.update_where_is();
     return result;
   }
 
   MixedStack result = *this;
-  // Clear bur and ori in the prefix - those will be regenerated.
-  result._bur = (result._bur >> prefix_size) << prefix_size;
-  result._ori = (result._ori >> prefix_size) << prefix_size;
   for (size_t i = 0; i < prefix_size; ++i) {
     size_t old_pos = prefix_size - i - 1;
     result._val[i] = _val[old_pos];
     result._block_size[i] = _block_size[old_pos];
-    if (bur(old_pos)) {
-      result._bur += (1 << i);
-      if (!ori(old_pos)) {
-        result._ori += (1 << i);
-      }
+  }
+  result._bur = precomp_flip_bur[_bur + (1 << size())][prefix_size];
+  result._ori = precomp_flip_ori[_ori + (1 << size())][prefix_size];
+  result.update_where_is();
+  return result;
+}
+
+MixedStack MixedStack::join_flip(size_t prefix_size, bool new_ori) const {
+  flip_cnt++;
+  size_t new_size = size() - 1;
+  if (prefix_size == size()) {
+    MixedStack result(new_size);
+    for (size_t i = 0; i < new_size; ++i) {
+      size_t old_pos = size() - i - 1;
+      result._val[i] = _val[old_pos];
+      result._block_size[i] = _block_size[old_pos];
     }
+    result._bur = precomp_flip_bur_join[_bur + (1 << size())][prefix_size];
+    result._ori = precomp_flip_ori_join[_ori + (1 << size())][prefix_size];
+    result.update_where_is();
+    return result;
+  }
+
+  MixedStack result(new_size);
+  uint8_t adj_val = std::min(_val[0], _val[prefix_size]);
+  for (size_t i = 0; i < prefix_size - 1; ++i) {
+    size_t old_pos = prefix_size - i - 1;
+    uint8_t new_val = _val[old_pos];
+    if (new_val > adj_val) {
+      new_val--;
+    }
+    result._val[i] = new_val;
+    result._block_size[i] = _block_size[old_pos];
+  }
+  // The merged pancake
+  result._val[prefix_size - 1] = adj_val;
+  result._block_size[prefix_size - 1] =
+      _block_size[0] + _block_size[prefix_size];
+  for (size_t i = prefix_size; i < new_size; ++i) {
+    uint8_t new_val = _val[i + 1];
+    if (new_val > adj_val) {
+      new_val--;
+    }
+    result._val[i] = new_val;
+    result._block_size[i] = _block_size[i + 1];
+  }
+  result._bur = precomp_flip_bur_join[_bur + (1 << size())][prefix_size];
+  result._ori = precomp_flip_ori_join[_ori + (1 << size())][prefix_size];
+  if (!new_ori) {
+    result._ori -= (1 << (prefix_size - 1));
   }
   result.update_where_is();
+  return result;
+}
+
+MixedStack MixedStack::waste_flip(size_t prefix_size) const {
+  flip_cnt++;
+  MixedStack result = *this;
+  std::reverse(&result._val[0], &result._val[prefix_size]);
+  std::reverse(&result._block_size[0], &result._block_size[prefix_size]);
+  for (size_t i = 0; i < prefix_size; ++i) {
+    result._where_is[result._val[i]] = i;
+  }
+  result._bur = precomp_flip_bur[_bur + (1 << size())][prefix_size];
+  result._ori = precomp_flip_ori[_ori + (1 << size())][prefix_size];
   return result;
 }
 
@@ -299,7 +402,7 @@ MixedStack MixedStack::break_join(std::size_t prefix_size) const {
       tmp._ori += 1;
     }
   }
-  
+
   MixedStack result = tmp.flip(prefix_size + 1);
   return result;
 }
@@ -364,3 +467,10 @@ bool MixedStack::is_ori_compatible(uint16_t ori_bitmap) const {
 }
 
 uint32_t MixedStack::get_index() const { return Stack::perm2index(_len, _val); }
+
+void MixedStack::precompute() {
+  precomp_flip_bur = precompute_single(false, false);
+  precomp_flip_ori = precompute_single(true, false);
+  precomp_flip_bur_join = precompute_single(false, true);
+  precomp_flip_ori_join = precompute_single(true, true);
+}

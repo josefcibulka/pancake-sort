@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cinttypes>
 #include <cstddef>
 #include <iostream>
@@ -45,6 +46,12 @@ public:
   // Returns the result of a prefix flip. If an adjacency appears, compress it.
   MixedStack flip(std::size_t prefix_size) const;
 
+  // Same as flip, but we know it will be a join.
+  MixedStack join_flip(std::size_t prefix_size, bool new_ori) const;
+
+  // Same as flip, but we know it will be a waste.
+  MixedStack waste_flip(std::size_t prefix_size) const;
+
   // Returns the result of a prefix flip. The prefix size refers to the
   // original stack. If an adjacency appears, compress it.
   MixedStack flip_in_orig(std::size_t prefix_size) const;
@@ -75,7 +82,8 @@ public:
   uint32_t clamp(uint32_t val) const { return (val & ((1 << size()) - 1)); }
 
   bool equals(const MixedStack &s) const {
-    if (size() != s.size() || clamp(_bur) != clamp(s._bur) || clamp(_ori) != clamp(s._ori)) {
+    if (size() != s.size() || clamp(_bur) != clamp(s._bur) ||
+        clamp(_ori) != clamp(s._ori)) {
       std::cout << (int)_bur << " vs " << (int)s._bur << std::endl
                 << (int)_ori << " vs " << (int)s._ori << std::endl;
       return false;
@@ -90,7 +98,16 @@ public:
 
   uint8_t _where_is[MAX_SIZE + 1];
 
+  typedef std::vector<std::vector<uint32_t>> arr_type;
+
+  static void precompute();
+
 private:
+  static arr_type precomp_flip_ori;
+  static arr_type precomp_flip_ori_join;
+  static arr_type precomp_flip_bur;
+  static arr_type precomp_flip_bur_join;
+
   std::size_t _len;
   // Bitmap storing whether a pancake is burnt.
   uint32_t _bur = 0;

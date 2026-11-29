@@ -1,7 +1,5 @@
 #include "GreedoTools.h"
 
-#include <iostream>
-
 uint64_t GreedoSet::check_cnt = 0;
 
 void GreedoSet::add_count(uint8_t val) {

@@ -62,8 +62,10 @@ constexpr HeapElement<MixedStack>::FlipsProcessed next_fp_list[3]{
 // adjacency, before we move to FLIPS_JOINS.
 constexpr int adj_diff_want_list[3]{1, 0, -1};
 
-int gr_check_cnt[MAX_SIZE];
-uint64_t wastes = 0;
+uint64_t gr_check_cnt[MAX_SIZE];
+uint64_t joins = 0;
+uint64_t neutral_wastes = 0;
+uint64_t break_joins = 0;
 uint64_t breaks = 0;
 uint64_t greedos_found = 0;
 
@@ -120,16 +122,21 @@ int asearch(int ub) {
     }
 
     if (el.flips_processed == HeapElement<MixedStack>::FLIPS_NONE) {
-      for (uint8_t pos : join_pos)
-        if (pos > 0) {
-#ifdef DEBUG_PRINT
-          std::cout << "Doing join-flip at pos: " << (int)pos << std::endl;
-#endif
-          MixedStack ns = s.flip(pos);
-          heap.add(HeapElement<MixedStack>(ns, el.dep + 1, el.lb, el.racnt - 1,
-                                           HeapElement<MixedStack>::FLIPS_NONE,
-                                           el.known_wastie));
+      for (int i = 0; i < 2; ++i) {
+        int pos = join_pos[i];
+        if (pos == 0) {
+          continue;
         }
+        bool new_ori = (i == 0);
+#ifdef DEBUG_PRINT
+        std::cout << "Doing join-flip at pos: " << (int)pos << std::endl;
+#endif
+        joins++;
+        MixedStack ns = s.join_flip(pos, new_ori);
+        heap.add(HeapElement<MixedStack>(ns, el.dep + 1, el.lb, el.racnt - 1,
+                                         HeapElement<MixedStack>::FLIPS_NONE,
+                                         el.known_wastie));
+      }
     } else if (el.flips_processed == HeapElement<MixedStack>::FLIPS_JOINS) {
       uint8_t ndep = el.dep + 1;
       uint8_t nracnt = el.racnt;
@@ -139,7 +146,7 @@ int asearch(int ub) {
         if (s.val(0) > 0 && (!s.bur(0) || !s.ori(0))) {
           uint8_t pos = s._where_is[s.val(0) - 1];
           if (s.bur(pos) && !s.ori(pos)) {
-            wastes++;
+            break_joins++;
             MixedStack ns = s.break_join(pos);
             heap.add(HeapElement<MixedStack>(
                 ns, ndep, nlow, nracnt, HeapElement<MixedStack>::FLIPS_NONE,
@@ -149,7 +156,7 @@ int asearch(int ub) {
         if (s.val(0) < s.size() - 1 && (!s.bur(0) || s.ori(0))) {
           uint8_t pos = s._where_is[s.val(0) + 1];
           if (s.bur(pos) && s.ori(pos)) {
-            wastes++;
+            break_joins++;
             MixedStack ns = s.break_join(pos);
             heap.add(HeapElement<MixedStack>(
                 ns, ndep, nlow, nracnt, HeapElement<MixedStack>::FLIPS_NONE,
@@ -165,8 +172,8 @@ int asearch(int ub) {
 #ifdef DEBUG_PRINT
           std::cout << "Doing neutral-waste at pos: " << (int)i << std::endl;
 #endif
-          wastes++;
-          MixedStack ns = s.flip(i);
+          neutral_wastes++;
+          MixedStack ns = s.waste_flip(i);
           heap.add(HeapElement<MixedStack>(ns, ndep, nlow, nracnt,
                                            HeapElement<MixedStack>::FLIPS_NONE,
                                            false));
@@ -239,16 +246,16 @@ int count_dist(Stack s, int ub) {
 }
 
 // Depth-first search through the space of stacks, "depth" is the size -
-// starting at START and ending at finaln. If we know from previous calculations
-// exactly how many flips it needs, exact_val is set to this value, otherwise it
-// is negative
+// starting at START and ending at finaln. If we know from previous
+// calculations exactly how many flips it needs, exact_val is set to this
+// value, otherwise it is negative
 void dfs_candidates(Stack s, int ub, int exact_val) {
   slog.log_tried_candidate(START);
 
   int dst = exact_val;
-  // If this stack is sortable with less than reqmin steps, then stacks of size
-  // finaln generated from it will be sortable with less than minwr steps making
-  // them uninteresting.
+  // If this stack is sortable with less than reqmin steps, then stacks of
+  // size finaln generated from it will be sortable with less than minwr steps
+  // making them uninteresting.
   int reqmin = minwr - 2 * (finaln - s.size());
   if (ub < reqmin) {
     return;
@@ -305,7 +312,8 @@ int main(int argc, char *argv[]) {
     std::cerr
         << "Parameters: n minwr maxwr [frac modeq]\n Program determines "
            "stacks of size n with required number of flips between minwr and "
-           "maxwr incl. .\n If desired, only 1/frac of stacks are tried; modeq "
+           "maxwr incl. .\n If desired, only 1/frac of stacks are tried; "
+           "modeq "
            "tells which part among 0...frac-1"
         << std::endl;
     return 0;
@@ -340,6 +348,8 @@ int main(int argc, char *argv[]) {
     return 1;
   }
 
+  MixedStack::precompute();
+
   GreedosRead reader;
   reader.init(1, 12);
   greedos.push_back(GreedoSet{});
@@ -367,7 +377,9 @@ int main(int argc, char *argv[]) {
     std::cerr << gr_check_cnt[i] << " ";
   }
   std::cerr << std::endl;
-  std::cerr << "wastes " << wastes << "  breaks " << breaks << std::endl;
+  std::cerr << "joins " << joins << "  neutral wastes " << neutral_wastes
+            << "  break_joins " << break_joins << "  breaks " << breaks
+            << std::endl;
   std::cerr << "greedos found " << greedos_found << std::endl;
 
   return 0;
